@@ -51,7 +51,7 @@ final class SendNotificationJob implements ShouldQueue
         try {
             $result = $providers
                 ->forChannel($notification->channel)
-                ->send($notification);
+                ->send($notification, $this->providerIdempotencyKey($notification));
         } catch (PermanentProviderException $exception) {
             $statusService->markDropped($notification, $exception->getMessage());
 
@@ -59,9 +59,11 @@ final class SendNotificationJob implements ShouldQueue
         }
 
         $statusService->markSent($notification, $result->providerMessageId);
+    }
 
-        ConfirmNotificationDeliveryJob::dispatch($notification->id)
-            ->onQueue($notification->priority->queueName());
+    private function providerIdempotencyKey(Notification $notification): string
+    {
+        return "notification:{$notification->channel->value}:{$notification->id}";
     }
 
     public function failed(Throwable $exception): void

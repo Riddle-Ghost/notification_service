@@ -8,6 +8,7 @@ use App\Enums\NotificationChannel;
 use App\Enums\NotificationPriority;
 use App\Enums\NotificationStatus;
 use App\Exceptions\TemporaryProviderException;
+use App\Jobs\ConfirmNotificationDeliveryJob;
 use App\Jobs\SendNotificationJob;
 use App\Models\Notification;
 use App\Models\NotificationBatch;
@@ -22,7 +23,7 @@ final class NotificationDeliveryFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_send_notification_job_marks_notification_as_delivered(): void
+    public function test_send_notification_job_marks_notification_as_sent(): void
     {
         $notification = $this->createNotification();
 
@@ -30,8 +31,22 @@ final class NotificationDeliveryFlowTest extends TestCase
 
         $notification->refresh();
 
-        $this->assertSame(NotificationStatus::Delivered, $notification->status);
+        $this->assertSame(NotificationStatus::Sent, $notification->status);
         $this->assertNotNull($notification->provider_message_id);
+        $this->assertNotNull($notification->sent_at);
+        $this->assertNull($notification->delivered_at);
+    }
+
+    public function test_confirm_notification_delivery_job_marks_sent_notification_as_delivered(): void
+    {
+        $notification = $this->createNotification();
+
+        SendNotificationJob::dispatchSync($notification->id);
+        ConfirmNotificationDeliveryJob::dispatchSync($notification->id);
+
+        $notification->refresh();
+
+        $this->assertSame(NotificationStatus::Delivered, $notification->status);
         $this->assertNotNull($notification->sent_at);
         $this->assertNotNull($notification->delivered_at);
     }
@@ -91,8 +106,37 @@ final class NotificationDeliveryFlowTest extends TestCase
 
         $notification->refresh();
 
-        $this->assertSame(NotificationStatus::Delivered, $notification->status);
+        $this->assertSame(NotificationStatus::Sent, $notification->status);
         $this->assertStringStartsWith('sms-', $notification->provider_message_id);
+    }
+
+    public function test_fake_provider_returns_same_message_id_for_same_idempotency_key(): void
+    {
+        $notification = $this->createNotification();
+        $provider = app(NotificationProviderManager::class)->forChannel($notification->channel);
+
+        $firstResult = $provider->send($notification, 'notification:email:' . $notification->id);
+        $secondResult = $provider->send($notification, 'notification:email:' . $notification->id);
+
+        $this->assertSame($firstResult->providerMessageId, $secondResult->providerMessageId);
+    }
+
+    public function test_retry_after_provider_accepts_message_reuses_provider_idempotency_key(): void
+    {
+        $notification = $this->createNotification();
+        $provider = app(NotificationProviderManager::class)->forChannel($notification->channel);
+
+        $acceptedBeforeDatabaseFailure = $provider->send($notification, 'notification:email:' . $notification->id);
+
+        $notification->refresh();
+        $this->assertSame(NotificationStatus::Queued, $notification->status);
+        $this->assertNull($notification->provider_message_id);
+
+        SendNotificationJob::dispatchSync($notification->id);
+
+        $notification->refresh();
+        $this->assertSame(NotificationStatus::Sent, $notification->status);
+        $this->assertSame($acceptedBeforeDatabaseFailure->providerMessageId, $notification->provider_message_id);
     }
 
     public function test_throttled_notification_is_released_without_sending(): void
@@ -119,15 +163,15 @@ final class NotificationDeliveryFlowTest extends TestCase
 
         $notification->refresh();
         $providerMessageId = $notification->provider_message_id;
-        $deliveredAt = $notification->delivered_at;
+        $sentAt = $notification->sent_at;
 
         SendNotificationJob::dispatchSync($notification->id);
 
         $notification->refresh();
 
-        $this->assertSame(NotificationStatus::Delivered, $notification->status);
+        $this->assertSame(NotificationStatus::Sent, $notification->status);
         $this->assertSame($providerMessageId, $notification->provider_message_id);
-        $this->assertTrue($deliveredAt->equalTo($notification->delivered_at));
+        $this->assertTrue($sentAt->equalTo($notification->sent_at));
     }
 
     public function test_send_notification_job_retry_configuration_is_explicit(): void

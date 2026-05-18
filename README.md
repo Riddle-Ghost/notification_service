@@ -2,7 +2,7 @@
 
 Небольшой Laravel-микросервис уведомлений (Тестовое задание). Сервис принимает batch-рассылку через API, сохраняет уведомления в PostgreSQL, кладет отправку в RabbitMQ queue, имитирует внешние email/sms провайдеры и ведет жизненный цикл статусов.
 
-Система использует at-least-once delivery на уровне очереди и обеспечивает exactly-once на уровне бизнес-логики через ключ идемпотентности, PostgreSQL ограничения уникальности, Redis lock и идемпотентные jobs.
+Система использует at-least-once delivery на уровне очереди и обеспечивает exactly-once на уровне бизнес-логики через ключ идемпотентности, PostgreSQL ограничения уникальности, Redis lock, идемпотентные jobs и provider-side idempotency key.
 
 ## Стек
 
@@ -138,8 +138,8 @@ GET /api/notification-batches/{batch}
     "message": "Your access code is 1234",
     "total_count": 3,
     "queued_count": 0,
-    "sent_count": 0,
-    "delivered_count": 3,
+    "sent_count": 3,
+    "delivered_count": 0,
     "dropped_count": 0,
     "created_at": "2026-05-18T10:00:00.000000Z",
     "updated_at": "2026-05-18T10:00:00.000000Z"
@@ -183,7 +183,9 @@ Idempotency-Key: unique-request-key
 4. Если batch уже существует, API возвращает существующую запись.
 5. Jobs отправляются только для реально нового batch.
 
-Защищает от повторного создания batch и повторной отправки тех же уведомлений при ретраях клиентского запроса.
+Защищает от повторного создания batch и повторной постановки jobs при ретраях клиентского запроса.
+
+Для вызова внешнего провайдера `SendNotificationJob` использует idempotency key вида `notification:{channel}:{id}`. Fake providers имитируют provider-side idempotency: повторный вызов с тем же ключом возвращает тот же `provider_message_id`, а не создает новую отправку.
 
 ## Приоритезация очередей
 
@@ -220,15 +222,15 @@ Fake providers имитируют ошибки через специальные
 
 ## Delivery confirmation
 
-После успешной отправки `SendNotificationJob` переводит уведомление в `sent` и ставит `ConfirmNotificationDeliveryJob` в ту же приоритетную очередь.
+После успешной отправки `SendNotificationJob` только переводит уведомление в `sent`: это означает, что провайдер принял сообщение к отправке.
 
-`ConfirmNotificationDeliveryJob` имитирует callback/confirmation от провайдера и переводит статус:
+Дальше доставку должен подтвердить отдельный внешний сигнал от провайдера: webhook, event или callback. В тестовом проекте этот сигнал имитирует отдельная `ConfirmNotificationDeliveryJob`, которую можно рассматривать как handler такого provider event. Она переводит статус:
 
 ```text
 sent -> delivered
 ```
 
-Если уведомление уже `delivered` или `dropped`, job ничего не делает.
+Если уведомление еще не `sent`, уже `delivered` или `dropped`, job ничего не делает.
 
 ## Throttle
 

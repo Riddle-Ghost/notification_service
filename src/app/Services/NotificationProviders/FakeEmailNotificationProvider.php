@@ -11,11 +11,11 @@ use App\Models\Notification;
 
 final class FakeEmailNotificationProvider implements NotificationProviderInterface
 {
-    public function send(Notification $notification): ProviderSendResult
+    public function send(Notification $notification, string $idempotencyKey): ProviderSendResult
     {
         $this->throwConfiguredFailure($notification);
 
-        return new ProviderSendResult('email-' . $notification->id . '-' . str()->uuid()->toString());
+        return new ProviderSendResult('email-' . hash('sha256', $idempotencyKey));
     }
 
     private function throwConfiguredFailure(Notification $notification): void
