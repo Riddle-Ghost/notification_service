@@ -6,7 +6,7 @@
 
 ## Стек
 
-- PHP 8.3+ (Docker image uses PHP 8.4), Laravel 13
+- PHP 8.4, Laravel 13
 - PostgreSQL
 - RabbitMQ (через Laravel Queue driver)
 - Redis для idempotency lock и throttle
