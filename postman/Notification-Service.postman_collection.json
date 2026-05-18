@@ -1,0 +1,304 @@
+{
+  "info": {
+    "_postman_id": "9c8a31c7-2e13-4eb2-9b7b-0f4cfcf1e001",
+    "name": "Notification Service",
+    "description": "Postman collection for the Laravel Notification Service test assignment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Create email notification batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"email\",\n  \"priority\": \"transactional\",\n  \"message\": \"Your access code is 1234\",\n  \"recipient_ids\": [1001, 1002, 1003]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create sms notification batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"sms\",\n  \"priority\": \"transactional\",\n  \"message\": \"Route changed. Check your trip details.\",\n  \"recipient_ids\": [2001, 2002]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create transactional notification batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"email\",\n  \"priority\": \"transactional\",\n  \"message\": \"Security alert: new login detected.\",\n  \"recipient_ids\": [3001, 3002, 3003]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create marketing notification batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"email\",\n  \"priority\": \"marketing\",\n  \"message\": \"May newsletter and promo offers.\",\n  \"recipient_ids\": [4001, 4002, 4003]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create batch with fixed Idempotency-Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "fixed-deduplication-key"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"sms\",\n  \"priority\": \"marketing\",\n  \"message\": \"Fixed idempotency demo message.\",\n  \"recipient_ids\": [5001, 5002]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Repeat request with same Idempotency-Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "fixed-deduplication-key"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"sms\",\n  \"priority\": \"marketing\",\n  \"message\": \"Fixed idempotency demo message.\",\n  \"recipient_ids\": [5001, 5002]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        },
+        "description": "Run after \"Create batch with fixed Idempotency-Key\". The response should be 200 OK and return the same batch instead of creating duplicates."
+      }
+    },
+    {
+      "name": "Create temporary failure batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"email\",\n  \"priority\": \"transactional\",\n  \"message\": \"Provider retry demo [temporary-failure]\",\n  \"recipient_ids\": [6001]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        },
+        "description": "Fake provider throws a temporary exception, so Laravel Queue retries and eventually marks the notification dropped after retries are exhausted."
+      }
+    },
+    {
+      "name": "Create permanent failure batch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"sms\",\n  \"priority\": \"transactional\",\n  \"message\": \"Invalid recipient demo [permanent-failure]\",\n  \"recipient_ids\": [7001]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches"
+          ]
+        },
+        "description": "Fake provider throws a permanent exception and the notification is marked dropped."
+      }
+    },
+    {
+      "name": "Get subscriber notification history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/subscribers/{{subscriber_id}}/notifications",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscribers",
+            "{{subscriber_id}}",
+            "notifications"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get notification batch",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/notification-batches/{{batch_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "notification-batches",
+            "{{batch_id}}"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "subscriber_id",
+      "value": "1001"
+    },
+    {
+      "key": "batch_id",
+      "value": "1"
+    }
+  ]
+}
